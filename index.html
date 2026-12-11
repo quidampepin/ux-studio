@@ -9,7 +9,7 @@
 <meta name="ux-api-url" content="PASTE_YOUR_WEB_APP_URL_HERE">
 <meta name="ux-contact-email" content="">
 <!-- ==================================================== -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-E4fMxvoPTUFeQuiPgNIAxZkTOG1n/Gn+D/qGyrDWEfw='; style-src 'unsafe-inline'; img-src 'self' https: data: blob:; connect-src https://script.google.com https://script.googleusercontent.com; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-8RDOQ2vzWssaQIaTS+QZtT0hvbZtVPYI+4yfyBYzsP0='; style-src 'unsafe-inline'; img-src 'self' https: data: blob:; connect-src https://script.google.com https://script.googleusercontent.com; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
@@ -248,8 +248,8 @@ const cfgMeta = n => { const m = document.querySelector(`meta[name="${n}"]`); re
 const CONFIG = { API_URL: cfgMeta('ux-api-url'), CONTACT_EMAIL: cfgMeta('ux-contact-email') };
 
 const APP_NAME = 'UX Studio';   // shown in the admin header and the tab title
-const APP_VERSION = '2.4.0';
-const BACKEND_MIN = '2.4.0';    // Code.gs version this page needs
+const APP_VERSION = '2.5.0';
+const BACKEND_MIN = '2.5.0';    // Code.gs version this page needs
 const verLess = (a, b) => { const x = String(a).split('.').map(Number), y = String(b).split('.').map(Number); for (let i = 0; i < 3; i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0); } return false; };
 
 /* ---------- tiny utilities ---------- */
@@ -444,7 +444,7 @@ const T = {
    ===================================================================== */
 const P = { study: null, id: '', lang: 'en', t: T.en, preview: false, pid: '', s: null, stage: 'loading', history: [], cardsById: {}, catsById: {}, tool: null };
 const PTOOLS = {};                                       // participant side of each tool: cardsort, treetest, survey
-const WORK_STAGES = ['pre', 'sort', 'tree', 'survey', 'post', 'fc', 'fsready', 'fsshow', 'pref', 'ut', 'utsus'];
+const WORK_STAGES = ['pre', 'sort', 'tree', 'survey', 'post', 'fc', 'fsready', 'fsshow', 'pref', 'ut', 'utsus', 'tkvote', 'tkrank'];
 
 function pKey() { return 'cs_prog_' + P.id + (P.preview ? '_preview' : '') + (P.qLink ? '_q' : ''); }
 function pSave() { store.set(pKey(), { s: P.s, stage: P.stage, lang: P.lang }); }
@@ -486,7 +486,7 @@ async function startParticipant(params) {
   if (P.tool.start && P.tool.start()) return;
   if (!P.preview && store.get('cs_done_' + P.id)) return renderMessage(() => [P.t.thanksT, P.t.doneAlready]);
   const saved = store.get(pKey());
-  if (saved && saved.s && (saved.s.groups || saved.s.utOrder)) { P.saved = saved; }
+  if (saved && saved.s && (saved.s.groups || saved.s.utOrder || saved.s.tkOrder)) { P.saved = saved; }
   renderIntro();
   setInterval(() => { // active time, counted only while the page is visible and the person is working
     if (P.s && WORK_STAGES.includes(P.stage) && document.visibilityState === 'visible') { P.s.activeMs = (P.s.activeMs || 0) + 1000; if (P.s.activeMs % 10000 === 0) pSave(); }
@@ -921,6 +921,7 @@ const TOOL_INFO = {
   firstclick: { name: 'First-click test', unit: n => `${n} task${n === 1 ? '' : 's'}`, blurb: 'See where people click first on a screenshot or mockup to complete a task.', icon: '<path d="M5 3l14 7-6 2-2 6z"/><path d="M13 12l6 6"/>' },
   fivesec: { name: 'Five-second test', unit: n => `${n} question${n === 1 ? '' : 's'}`, blurb: 'Show a page for a few seconds, then ask what people remember and understood.', icon: '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2h6"/>' },
   preference: { name: 'Preference test', unit: n => `${n} design${n === 1 ? '' : 's'}`, blurb: 'Show two to four designs and ask which one people prefer, and why.', icon: '<rect x="2" y="5" width="9" height="14" rx="2"/><rect x="13" y="5" width="9" height="14" rx="2"/>' },
+  toptasks: { name: 'Top tasks', unit: n => `${n} task${n === 1 ? '' : 's'}`, blurb: 'Find the few tasks that matter most: people pick their top 5 from a long list, and the votes show where to focus.', icon: '<path d="M4 20V10M9 20V4M14 20v-7M19 20v-4"/>' },
   usability: { name: 'Usability test', unit: n => `${n} task${n === 1 ? '' : 's'}`, blurb: 'Watch people try real tasks on your site or prototype: moderated on Teams with note-taking, or on their own.', icon: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/><path d="M9 10l2 2 4-4"/>' },
   survey: { name: 'Survey', unit: n => `${n} question${n === 1 ? '' : 's'}`, blurb: 'Questions, scales, SUS and NPS, with logic, coding of open answers and cross-tabs.', icon: '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>' }
 };
@@ -1095,7 +1096,7 @@ async function importStudy(file) {
 /* ---------- new study: choose a tool ---------- */
 function renderToolPicker() {
   $('#app').innerHTML = adminShell(`<h1>New study</h1><p class="muted">What do you want to learn?</p>
-    ${A.backend && verLess(A.backend, '2.4.0') ? `<div class="notice warn" style="margin-bottom:1rem">Usability tests need the new <code>Code.gs</code> (version 2.4.0). Paste it in Apps Script and deploy a new version first.</div>` : ''}
+    ${A.backend && verLess(A.backend, '2.5.0') ? `<div class="notice warn" style="margin-bottom:1rem">Usability tests and top tasks need the new <code>Code.gs</code> (version 2.5.0). Paste it in Apps Script and deploy a new version first.</div>` : ''}
     <div class="toolpick">${Object.entries(TOOL_INFO).map(([k, t]) => `<a class="toolcard" href="#/new/${k}"><svg class="i" viewBox="0 0 24 24" aria-hidden="true">${t.icon}</svg><b>${t.name}</b><span>${t.blurb}</span></a>`).join('')}</div>
     <p class="small muted" style="margin-top:1.5rem">A typical information-architecture cycle: a <b>card sort</b> to discover how people group content, then a <b>tree test</b> to check the structure you built from it, and a <b>first-click test</b> once there's a design. <b>Five-second</b> and <b>preference</b> tests check first impressions and design choices, and a <b>survey</b> covers numbers and opinions.</p>`,
     `<a href="#/">Studies</a> <span class="muted">/</span> <span class="muted">New</span>`);
@@ -4458,6 +4459,321 @@ Object.assign(ATOOLS.usability, {
     return true;
   }
 });
+/* =====================================================================
+   TOP TASKS (Gerry McGovern's method)
+   Participants see a long list of tasks in random order, pick the few that
+   matter most to them, then rank those. A small set of tasks gets most of
+   the vote (the "long neck"): those are the tasks the site must serve best.
+   Answers live in `answers`: __tt (chosen task ids, most important first),
+   __ttRanked (true when the participant ordered them), __ttOther (a task
+   they felt was missing).
+   ===================================================================== */
+document.head.insertAdjacentHTML('beforeend', `<style>
+.tk-bar{position:sticky;top:0;z-index:15;background:var(--surface);border-bottom:1px solid var(--line);padding:.7rem 0;margin:0 0 1rem}
+.tk-bar .in{max-width:760px;margin:0 auto;padding:0 20px;display:flex;gap:.8rem;align-items:center;flex-wrap:wrap}
+.tk-count{font-weight:700}
+.tk-list{list-style:none;margin:0;padding:0;display:grid;gap:.35rem}
+.tk-list label{display:flex;gap:.7rem;align-items:flex-start;padding:.6rem .8rem;border:1.5px solid var(--line-2);border-radius:10px;background:#fff;cursor:pointer;line-height:1.35}
+.tk-list label:hover{border-color:var(--line)}
+.tk-list input{width:20px;height:20px;margin:.05rem 0 0;flex:none;accent-color:var(--accent)}
+.tk-list input:checked+span{font-weight:650}
+.tk-list label:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+.tk-rank{list-style:none;margin:0;padding:0;display:grid;gap:.4rem;counter-reset:r}
+.tk-rank li{display:flex;gap:.6rem;align-items:center;padding:.55rem .6rem .55rem .8rem;border:1.5px solid var(--line);border-radius:10px;background:#fff}
+.tk-rank li::before{counter-increment:r;content:counter(r);font-weight:800;color:var(--accent);min-width:1.2em}
+.tk-rank li span{flex:1}
+.tk-rank button{min-width:40px;min-height:40px}
+.neck{width:100%;height:auto;display:block}
+.neck .bar{fill:#9db7e6}.neck .bar.top{fill:var(--accent)}
+.neck .bar:hover{opacity:.8}
+.tk-top td{background:var(--accent-soft)}
+</style>`);
+
+Object.assign(T.en, {
+  tkHow: n => ['You’ll see a list of tasks people come to this website to do. They’re in a random order.',
+    `Choose up to ${n} that are most important to you. Go with your first instinct: there are no right answers.`,
+    'Then put your choices in order of importance.'],
+  tkMeta: n => `${n} tasks · about 5 minutes`,
+  tkPick: n => `Choose up to ${n} tasks that are most important to you`,
+  tkCount: (a, b) => `${a} of ${b} chosen`, tkMax: n => `You’ve chosen ${n}. To choose another, first uncheck one.`, tkNone: 'Choose at least one task.',
+  tkRankT: 'Put your choices in order', tkRankP: 'Most important first. Use the arrows to move a task up or down.',
+  tkUp: 'Move up', tkDown: 'Move down', tkMoved: (t, p) => `${t}: now number ${p}`,
+  tkOtherL: 'Is a task that’s important to you missing from the list?', tkOtherH: '(optional)', tkNext: 'Continue', tkBack: 'Back to the list'
+});
+Object.assign(T.fr, {
+  tkHow: n => ['Vous verrez une liste de tâches que les gens viennent faire sur ce site Web. Elles sont dans un ordre aléatoire.',
+    `Choisissez jusqu’à ${n} tâches qui sont les plus importantes pour vous. Fiez-vous à votre première impression : il n’y a pas de bonnes réponses.`,
+    'Placez ensuite vos choix par ordre d’importance.'],
+  tkMeta: n => `${n} tâches · environ 5 minutes`,
+  tkPick: n => `Choisissez jusqu’à ${n} tâches qui sont les plus importantes pour vous`,
+  tkCount: (a, b) => `${a} sur ${b} choisies`, tkMax: n => `Vous en avez choisi ${n}. Pour en choisir une autre, décochez-en d’abord une.`, tkNone: 'Choisissez au moins une tâche.',
+  tkRankT: 'Placez vos choix en ordre', tkRankP: 'La plus importante en premier. Utilisez les flèches pour monter ou descendre une tâche.',
+  tkUp: 'Monter', tkDown: 'Descendre', tkMoved: (t, p) => `${t} : maintenant au rang ${p}`,
+  tkOtherL: 'Manque-t-il une tâche importante pour vous dans la liste?', tkOtherH: '(facultatif)', tkNext: 'Continuer', tkBack: 'Retour à la liste'
+});
+
+/* ---------- participant ---------- */
+const tkMax = st => Math.min(10, Math.max(1, +(st.settings || {}).maxPicks || 5));
+PTOOLS.toptasks = {
+  defaults: { maxPicks: 5, rank: true, askOther: true, askComment: false, maxResponses: 0 },
+  init(st) { st.tasks = st.tasks || []; },
+  howto() { return P.t.tkHow(tkMax(P.study)); },
+  introMeta() { return P.t.tkMeta(P.study.tasks.length); },
+  newState() { return { tkOrder: shuffle(P.study.tasks.map(t => t.id)), picks: [], phase: 'vote' }; },
+  main() { P.s.phase === 'rank' ? renderTtRank() : renderTtVote(); },
+  buildResult() {
+    const s = P.s; s.answers.__tt = s.picks.slice(0, tkMax(P.study));
+    if (P.study.settings.rank && s.picks.length > 1) s.answers.__ttRanked = true;
+    if ((s.other || '').trim()) s.answers.__ttOther = s.other.trim();
+    return {};
+  }
+};
+function tkHead() { return `${previewBar()}<header class="p-head"><div class="wrap"><div class="p-title">${esc(L(P.study.title, P.lang))}</div><div class="right row"><button class="btn ghost sm" data-act="help">${icon('info')} ${P.t.instructions}</button></div></div></header>`; }
+function tkOtherField() {
+  if (!P.study.settings.askOther) return '';
+  return `<div class="panel" style="margin-top:1.2rem"><label class="f" for="tkother">${esc(P.t.tkOtherL)} <span class="hint">${esc(P.t.tkOtherH)}</span></label><textarea id="tkother" rows="2" maxlength="2000">${esc(P.s.other || '')}</textarea></div>`;
+}
+function renderTtVote() {
+  const st = P.study, t = P.t, s = P.s, max = tkMax(st), byId = Object.fromEntries(st.tasks.map(x => [x.id, x]));
+  P.stage = 'tkvote'; s.phase = 'vote';
+  const order = s.tkOrder.filter(id => byId[id]).concat(st.tasks.map(x => x.id).filter(id => !s.tkOrder.includes(id)));
+  const willRank = st.settings.rank;
+  $('#app').innerHTML = `${tkHead()}
+    <div class="tk-bar"><div class="in"><span class="tk-count" id="tkcount" aria-live="polite">${esc(t.tkCount(s.picks.length, max))}</span><span class="grow"></span>
+      <button class="btn primary" data-act="tknext">${esc(t.tkNext)}</button></div></div>
+    <main class="ut-wrap" id="main" style="padding-top:0"><h1 tabindex="-1" style="font-size:1.35rem">${esc(t.tkPick(max))}</h1>
+      <p class="qerr small" id="tkerr" style="color:var(--danger)" hidden></p>
+      <fieldset style="border:0;padding:0;margin:0"><legend class="sr-only">${esc(t.tkPick(max))}</legend>
+      <ul class="tk-list">${order.map(id => `<li><label><input type="checkbox" data-tk="${esc(id)}" ${s.picks.includes(id) ? 'checked' : ''}><span>${esc(L(byId[id].label, P.lang))}</span></label></li>`).join('')}</ul></fieldset>
+      ${willRank ? '' : tkOtherField()}
+      <div class="row" style="margin-top:1.5rem"><button class="btn primary lg" data-act="tknext">${esc(t.tkNext)}</button></div></main>`;
+  window.scrollTo(0, 0); $('h1').focus({ preventScroll: true });
+}
+function renderTtRank(focusIdx) {
+  const st = P.study, t = P.t, s = P.s, byId = Object.fromEntries(st.tasks.map(x => [x.id, x]));
+  P.stage = 'tkrank'; s.phase = 'rank';
+  s.picks = s.picks.filter(id => byId[id]);
+  const n = s.picks.length;
+  $('#app').innerHTML = `${tkHead()}<main class="ut-wrap" id="main"><h1 tabindex="-1" style="font-size:1.35rem">${esc(t.tkRankT)}</h1><p class="lead">${esc(t.tkRankP)}</p>
+    <ol class="tk-rank">${s.picks.map((id, i) => { const name = L(byId[id].label, P.lang);
+      return `<li><span>${esc(name)}</span><button class="btn sm" data-act="tkmove" data-i="${i}" data-d="-1" ${i ? '' : 'disabled'} aria-label="${esc(t.tkUp)}: ${esc(name)}">↑</button><button class="btn sm" data-act="tkmove" data-i="${i}" data-d="1" ${i < n - 1 ? '' : 'disabled'} aria-label="${esc(t.tkDown)}: ${esc(name)}">↓</button></li>`; }).join('')}</ol>
+    ${tkOtherField()}
+    <div class="row" style="margin-top:1.5rem"><button class="btn lg" data-act="tkback">${esc(t.tkBack)}</button><button class="btn primary lg" data-act="tkdone">${esc(t.tkNext)}</button></div></main>`;
+  if (focusIdx != null) { const b = $$(`[data-act="tkmove"][data-i="${focusIdx}"]`).find(x => !x.disabled) || $(`[data-act="tkmove"][data-i="${focusIdx}"]`); b && b.focus(); }
+  else { window.scrollTo(0, 0); $('h1').focus({ preventScroll: true }); }
+}
+function tkKeepOther() { const o = $('#tkother'); if (o) P.s.other = o.value.slice(0, 2000); }
+document.addEventListener('change', e => {
+  if (P.stage !== 'tkvote' || !e.target.dataset.tk) return;
+  const s = P.s, id = e.target.dataset.tk, max = tkMax(P.study), err = $('#tkerr');
+  if (e.target.checked) {
+    if (s.picks.length >= max) { e.target.checked = false; err.textContent = P.t.tkMax(max); err.hidden = false; announce(P.t.tkMax(max)); return; }
+    if (!s.picks.includes(id)) s.picks.push(id);
+  } else s.picks = s.picks.filter(x => x !== id);
+  err.hidden = true; s.moves = (s.moves || 0) + 1;
+  $('#tkcount').textContent = P.t.tkCount(s.picks.length, max); pSave();
+});
+document.addEventListener('input', e => { if ((P.stage === 'tkvote' || P.stage === 'tkrank') && e.target.id === 'tkother') { P.s.other = e.target.value.slice(0, 2000); pSave(); } });
+document.addEventListener('click', e => {
+  if (P.stage !== 'tkvote' && P.stage !== 'tkrank') return;
+  const a = e.target.closest('[data-act]'); if (!a) return;
+  const act = a.dataset.act, s = P.s;
+  if (act === 'tknext') {
+    tkKeepOther();
+    if (!s.picks.length) { const err = $('#tkerr'); err.textContent = P.t.tkNone; err.hidden = false; announce(P.t.tkNone); scrollTo(0, 0); return; }
+    if (P.study.settings.rank && s.picks.length > 1) { pSave(); renderTtRank(); } else { pSave(); goPost(); }
+  } else if (act === 'tkmove') {
+    const i = +a.dataset.i, j = i + +a.dataset.d; if (j < 0 || j >= s.picks.length) return;
+    [s.picks[i], s.picks[j]] = [s.picks[j], s.picks[i]]; s.moves = (s.moves || 0) + 1; tkKeepOther(); pSave();
+    const task = P.study.tasks.find(x => x.id === s.picks[j]); renderTtRank(j); announce(P.t.tkMoved(L(task.label, P.lang), j + 1));
+  } else if (act === 'tkback') { tkKeepOther(); pSave(); renderTtVote(); }
+  else if (act === 'tkdone') { tkKeepOther(); pSave(); goPost(); }
+});
+
+/* ---------- editor ---------- */
+function tkTaskRow(s, t, i) {
+  const langs = s.langs || [];
+  return `<tr><td class="num small muted">${i + 1}</td>${langs.map(l => `<td><input type="text" data-path="tasks.${i}.label.${l}" value="${esc((t.label || {})[l] || '')}" aria-label="Task ${i + 1} (${LANG_NAMES[l]})" maxlength="200"></td>`).join('')}
+    <td><input type="text" data-path="tasks.${i}.group" value="${esc(t.group || '')}" aria-label="Task ${i + 1} group" maxlength="60" list="tkgroups" style="min-width:8rem"></td>
+    <td><button class="btn sm ghost danger" data-act="tkrm" data-i="${i}" title="Remove">${icon('trash', 'Remove')}</button></td></tr>`;
+}
+ATOOLS.toptasks = {
+  blank: () => ({ tasks: [] }),
+  usesQuestions: true,
+  titleHint: 'e.g. What matters most to you on our website?',
+  introHint: 'Say who you are and why you’re asking, in a sentence or two. The voting instructions are added automatically.',
+  editWarning: 'Fixing typos is safe. Removing a task removes its votes from the analysis.',
+  prepare(s) { s.tasks = s.tasks || []; },
+  problems(s, p, w, langs) {
+    const n = (s.tasks || []).length;
+    if (n < 10) p.push('Add at least 10 tasks. Top tasks needs a long list, usually 50 to 100.');
+    else if (n < 30) w.push(`${n} tasks is short for top tasks. With 50 to 100 the pattern is much clearer.`);
+    if (n > 120) w.push(`${n} tasks is a lot. Above 100, people start skimming. Merge near-duplicates.`);
+    langs.forEach(l => { const miss = (s.tasks || []).filter(t => !((t.label || {})[l] || '').trim()).length; if (miss) p.push(`${miss} task${miss === 1 ? ' is' : 's are'} missing ${LANG_NAMES[l]} text.`); });
+    const seen = {}; (s.tasks || []).forEach((t, i) => { const k = normName((t.label || {})[langs[0]] || ''); if (!k) return; if (seen[k]) w.push(`Tasks ${seen[k]} and ${i + 1} look the same.`); else seen[k] = i + 1; });
+    if (tkMax(s) > n) p.push('People can’t choose more tasks than the list has.');
+  },
+  sections(s) {
+    const langs = s.langs || [], groups = [...new Set((s.tasks || []).map(t => t.group).filter(Boolean))];
+    return `<section class="panel"><h2>Tasks <span class="badge">${s.tasks.length}</span></h2>
+      <p class="hint">List what people come to do, in their words: short, specific, all about the same length, and with no jargon or brand names. Aim for 50 to 100. Participants see them in a different random order each time. Groups are optional and only appear in your analysis.</p>
+      ${s.tasks.length ? `<div class="tablewrap" style="max-height:60vh;overflow:auto"><table class="t"><thead><tr><th></th>${langs.map(l => `<th>${LANG_NAMES[l]}</th>`).join('')}<th>Group</th><th></th></tr></thead><tbody>${s.tasks.map((t, i) => tkTaskRow(s, t, i)).join('')}</tbody></table></div>
+        <datalist id="tkgroups">${groups.map(g => `<option value="${esc(g)}">`).join('')}</datalist>` : ''}
+      <div class="row" style="margin-top:.8rem"><button class="btn" data-act="tkadd">${icon('plus')} Add a task</button></div>
+      <details style="margin-top:1rem" ${s.tasks.length ? '' : 'open'}><summary style="cursor:pointer;font-weight:600">Add tasks in bulk</summary>
+        <p class="hint" style="margin:.5rem 0">Paste one task per line${langs.length > 1 ? `, as <code>${langs.map(l => l.toUpperCase()).join(' | ')}</code>` : ''}. Add a group at the end with <code># Group</code>, for example <code>Complain about my bank${langs.length > 1 ? ' | Me plaindre de ma banque' : ''} # Complaints</code>.</p>
+        <textarea id="bulk-tk" rows="6"></textarea><button class="btn" style="margin-top:.5rem" data-act="tkbulk">${icon('plus')} Add these tasks</button></details></section>`;
+  },
+  options: s => [`<label class="f" for="tkmax">How many tasks can each person choose?</label><input type="number" id="tkmax" data-path="settings.maxPicks" min="3" max="10" value="${tkMax(s)}" style="width:6rem"><p class="hint" style="margin:.2rem 0 .8rem">Five is the standard. Fewer forces harder choices; more blurs them.</p>`,
+    check('settings.rank', s.settings.rank, 'Then ask people to put their choices in order', '(the most important counts most: 5 points down to 1)'),
+    check('settings.askOther', s.settings.askOther, 'Ask if an important task is missing', '(an optional text box)')].join(''),
+  editorClick(e, a, act) {
+    const s = A.study;
+    if (act === 'tkadd') { s.tasks.push({ id: uid('k'), label: {} }); markDirty(); renderEditor(s, A.responses); const ins = $$(`[data-path="tasks.${s.tasks.length - 1}.label.${s.langs[0]}"]`); ins[0] && ins[0].focus(); return true; }
+    if (act === 'tkrm') { s.tasks.splice(+a.dataset.i, 1); markDirty(); renderEditor(s, A.responses); return true; }
+    if (act === 'tkbulk') {
+      const lines = $('#bulk-tk').value.split(/\r?\n/).map(x => x.trim()).filter(Boolean);
+      lines.forEach(line => { let group = ''; const m = /\s#\s*([^#|]+)$/.exec(line); if (m) { group = m[1].trim(); line = line.slice(0, m.index).trim(); }
+        const parts = line.split('|').map(x => x.trim()), label = {}; s.langs.forEach((l, i) => { label[l] = parts[i] || ''; });
+        s.tasks.push({ id: uid('k'), label, group }); });
+      if (lines.length) { markDirty(); renderEditor(s, A.responses); toast(`Added ${lines.length}`); } return true;
+    }
+    return false;
+  }
+};
+
+/* ---------- analysis ---------- */
+function analyzeTopTasks(study, results, segment) {
+  const pl = primaryLang(study), tasks = study.tasks || [], max = tkMax(study), an0 = study.analysis || {};
+  const excluded = new Set(an0.excluded || []), byId = new Map(tasks.map(t => [t.id, t]));
+  const segOk = r => !segment || String((r.answers || {})[segment.qid] ?? '') === String(segment.value);
+  const people = results.map(r => {
+    const picks = ((r.answers || {}).__tt || []).filter(id => byId.has(id)).slice(0, max), ranked = !!(r.answers || {}).__ttRanked;
+    const p = { r, picks, ranked, other: (r.answers || {}).__ttOther || '', included: !excluded.has(r.id), inSegment: segOk(r), flags: [] };
+    if (r.durationSec > 0 && r.durationSec < 25 && tasks.length >= 30) p.flags.push('Very fast');
+    if (!picks.length) p.flags.push('Chose nothing');
+    return p;
+  });
+  const inc = people.filter(p => p.included && p.inSegment && p.picks.length);
+  const score = list => {   // votes and points for each task over a set of people
+    const m = new Map(tasks.map(t => [t.id, { task: t, votes: 0, points: 0, firsts: 0 }]));
+    list.forEach(p => p.picks.forEach((id, k) => { const x = m.get(id); x.votes++; x.points += p.ranked ? max - k : (max + 1) / 2; if (p.ranked && k === 0) x.firsts++; }));
+    const total = [...m.values()].reduce((a, x) => a + x.points, 0) || 1;
+    const rows = [...m.values()].sort((a, b) => b.points - a.points || b.votes - a.votes);
+    let cum = 0; rows.forEach((x, i) => { x.share = x.points / total; x.cumBefore = cum; cum += x.share; x.cum = cum; x.rank = i + 1; x.reach = list.length ? x.votes / list.length : 0; x.ci = waldCI(x.votes, list.length); });
+    return rows;
+  };
+  const rows = score(inc), N = inc.length;
+  const topN = rows.filter(x => x.points > 0 && x.cumBefore < 0.25).length;          // tasks that together take the first quarter of the vote
+  const halfN = rows.filter(x => x.points > 0 && x.cumBefore < 0.5).length;
+  const bottomHalf = rows.slice(Math.ceil(rows.length / 2)).reduce((a, x) => a + x.share, 0);
+  rows.forEach(x => { x.top = x.points > 0 && x.cumBefore < 0.25; });
+  const groups = {}; rows.forEach(x => { const g = x.task.group || ''; if (!g) return; (groups[g] = groups[g] || { name: g, share: 0, n: 0, votes: 0 }); groups[g].share += x.share; groups[g].n++; groups[g].votes += x.votes; });
+  const others = inc.filter(p => p.other).map(p => ({ p, text: p.other }));
+  return { study, plang: pl, people, incPeople: inc, N, total: results.length, rows, score, topN, halfN, bottomHalf, groups: Object.values(groups).sort((a, b) => b.share - a.share), others, max };
+}
+function tkNeck(rows, h = 220) {
+  const n = rows.length; if (!n) return '';
+  const top = Math.max(...rows.map(x => x.share), 0.01), step = [0.01, 0.02, 0.05, 0.1, 0.2, 0.25].find(s => top / s <= 4) || 0.25;   // round ticks: 0, 5, 10%…
+  const maxS = Math.ceil(top / step - 1e-9) * step, W = 1000, H = h, padL = 34, padB = 22, padT = 18, w = (W - padL) / n;
+  const y = v => padT + (H - padT - padB) * (1 - v / maxS);
+  const ticks = Array.from({ length: Math.round(maxS / step) + 1 }, (_, k) => k * step).map(v => `<g><line x1="${padL}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="#e6e3db"/><text x="${padL - 6}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="#6b7280">${Math.round(v * 100)}%</text></g>`).join('');
+  const k25 = rows.findIndex(x => !x.top);
+  const mark = k25 > 0 ? `<line x1="${padL + k25 * w}" x2="${padL + k25 * w}" y1="${padT - 6}" y2="${H - padB}" stroke="#1b2230" stroke-dasharray="3 3"/><text x="${padL + k25 * w + 5}" y="${padT + 4}" font-size="12" fill="#1b2230" font-weight="700">← top tasks: 25% of the vote</text>` : '';
+  const bars = rows.map((x, i) => `<rect class="bar ${x.top ? 'top' : ''}" x="${padL + i * w + (w > 4 ? 1 : 0)}" y="${y(x.share)}" width="${Math.max(1, w - (w > 4 ? 2 : 0))}" height="${Math.max(0, H - padB - y(x.share))}" rx="${w > 8 ? 2 : 0}"
+    data-tip="<b>${esc(x.rank + '. ' + L(x.task.label, A.an.plang))}</b><br>${(x.share * 100).toFixed(1)}% of the vote · chosen by ${Math.round(x.reach * 100)}%"></rect>`).join('');
+  return `<svg class="neck" viewBox="0 0 ${W} ${H}" role="img" aria-label="Share of the vote for each task, from most to least voted. The first ${A.an.topN} tasks take a quarter of the vote.">${ticks}${bars}${mark}
+    <text x="${padL}" y="${H - 5}" font-size="11" fill="#6b7280">Most voted</text><text x="${W}" y="${H - 5}" font-size="11" fill="#6b7280" text-anchor="end">Least voted</text></svg>`;
+}
+function tkTable(rows, opts = {}) {
+  const pl = A.an.plang, hasG = rows.some(x => x.task.group);
+  return `<div class="tablewrap" style="border:0"><table class="t"><thead><tr><th class="num">Rank</th><th>Task</th>${hasG ? '<th>Group</th>' : ''}<th class="num" title="Weighted: 1st choice counts most">Share of vote</th><th class="num">Cumulative</th><th class="num">Chosen by</th><th style="min-width:120px">Range (95%)</th>${opts.firsts ? '<th class="num">As 1st choice</th>' : ''}</tr></thead><tbody>
+    ${rows.map(x => `<tr class="${x.top ? 'tk-top' : ''}"><td class="num">${x.rank}</td><td>${esc(L(x.task.label, pl))}</td>${hasG ? `<td class="small muted">${esc(x.task.group || '')}</td>` : ''}<td class="num"><b>${(x.share * 100).toFixed(1)}%</b></td><td class="num small muted">${(x.cum * 100).toFixed(0)}%</td>
+      <td class="num">${x.votes} <span class="tiny muted">(${pct(x.reach)})</span></td><td>${A.an.N ? `<div class="ci" data-tip="Likely share of all participants who would choose it: ${pct(x.ci[0])} to ${pct(x.ci[1])}"><b style="left:${x.ci[0] * 100}%;width:${(x.ci[1] - x.ci[0]) * 100}%"></b><i style="left:${x.reach * 100}%"></i></div>` : ''}</td>${opts.firsts ? `<td class="num">${x.firsts || '–'}</td>` : ''}</tr>`).join('')}</tbody></table></div>`;
+}
+function tkOverview() {
+  const an = A.an, s = A.study;
+  if (!an.total) return noResponsesHTML();
+  const top = an.rows.filter(x => x.top);
+  return `<div class="stack">
+    <div class="kpi"><div class="k"><b>${an.N}</b><span>participants</span></div><div class="k"><b>${an.topN}</b><span>top task${an.topN === 1 ? '' : 's'}: a quarter of the vote</span></div>
+      <div class="k"><b>${an.halfN}</b><span>tasks take half the vote</span></div><div class="k"><b>${pct(an.bottomHalf)}</b><span>of the vote goes to the bottom half of the ${an.rows.length} tasks</span></div></div>
+    <div class="panel"><h3>The long neck <span class="hint">share of the vote for each task, from most to least</span></h3>${tkNeck(an.rows)}
+      <p class="tiny muted" style="margin:.4rem 0 0">A steep neck means people agree on what matters. The handful of tasks on the left are the ones your site must make easy: measure and test them first. The long tail still matters, but much less.</p></div>
+    ${an.N < 100 ? `<div class="notice">With ${an.N} participant${an.N === 1 ? '' : 's'}, the very top is reliable but the order of the middle can still change. Top tasks studies usually gather several hundred votes.</div>` : ''}
+    <div class="panel"><h3>Top tasks <span class="hint">highlighted, then the next ones for context</span></h3>${tkTable(an.rows.slice(0, Math.max(10, top.length + 5)), { firsts: an.people.some(p => p.ranked) })}
+      <p class="tiny muted" style="margin:.5rem 0 0"><b>Share of vote</b> weighs each person’s first choice most (${an.max} points, down to 1 for the last). <b>Chosen by</b>: the share of participants who picked it at all, with its likely range. Ranges that overlap mean the order between those tasks isn’t settled yet.</p></div>
+    ${an.groups.length ? `<div class="panel"><h3>By group <span class="hint">share of the vote, all tasks in the group together</span></h3>${an.groups.map(g => `<div class="hbar"><span class="lab">${esc(g.name)} <span class="tiny muted">${g.n} task${g.n === 1 ? '' : 's'}</span></span><span class="trk"><i style="width:${g.share / an.groups[0].share * 100}%"></i></span><span class="v">${(g.share * 100).toFixed(1)}%</span></div>`).join('')}</div>` : ''}
+    ${commentsHTML()}</div>`;
+}
+function tkAllTab() { const an = A.an; if (!an.total) return noResponsesHTML(); return `<div class="panel"><h3>All tasks <span class="hint">${an.rows.length} · highlighted: top tasks</span></h3>${tkTable(an.rows, { firsts: an.people.some(p => p.ranked) })}</div>`; }
+function tkCompare() {
+  const an = A.an, s = A.study, pl = an.plang;
+  const qs = preQuestionSegments(s); if (!qs.length) return '<div class="panel"><p class="muted" style="margin:0">Add a multiple-choice question (for example “Who are you?”) to compare what different audiences need.</p></div>';
+  const q = qs.find(x => x.id === A.tkCmp) || qs[0], k = 10;
+  const base = an.people.filter(p => p.included && p.picks.length);
+  const cols = q.options.map(o => { const list = base.filter(p => String((p.r.answers || {})[q.id] ?? '') === String(o.value)); return { o, n: list.length, rows: an.score(list).filter(x => x.points > 0).slice(0, k) }; }).filter(c => c.n);
+  const overall = new Map(an.score(base).map(x => [x.task.id, x.rank]));
+  return `<div class="stack"><div class="row noprint"><label class="small row" style="gap:.4rem">Compare by <select data-act="tkcmp" style="width:auto">${qs.map(x => `<option value="${esc(x.id)}" ${x.id === q.id ? 'selected' : ''}>${esc(L(x.label, pl))}</option>`).join('')}</select></label></div>
+    <div class="grid2" style="grid-template-columns:repeat(auto-fit,minmax(260px,1fr))">${cols.map(c => `<div class="panel"><h3>${esc(L(c.o.label, pl))} <span class="hint">${c.n} people</span></h3>
+      <ol class="small" style="margin:0;padding-left:1.4em">${c.rows.map(x => `<li style="margin-bottom:.3rem">${esc(L(x.task.label, pl))} <span class="tiny muted">${(x.share * 100).toFixed(1)}%${overall.get(x.task.id) > k ? ` · #${overall.get(x.task.id)} overall` : ''}</span></li>`).join('')}</ol>
+      ${c.n < 30 ? '<p class="tiny muted" style="margin:.5rem 0 0">Few people: treat as a hint.</p>' : ''}</div>`).join('')}</div>
+    <p class="tiny muted">Top ${k} tasks for each group. “#n overall” flags a task that ranks much lower for everyone combined: a need specific to that group.</p></div>`;
+}
+function tkOthers() {
+  const an = A.an;
+  return `<div class="panel"><h3>Missing tasks suggested <span class="hint">${an.others.length}</span></h3>
+    ${an.others.length ? `<ul class="small" style="margin:0;padding-left:1.1em">${an.others.map(o => `<li style="margin-bottom:.35rem">${esc(o.text)} <span class="tiny muted">(${esc((o.p.r.lang || '').toUpperCase())}, ${fmtDate(o.p.r.submitted)})</span></li>`).join('')}</ul>
+      <p class="tiny muted" style="margin:.6rem 0 0">If the same need comes up several times, add it to the list for your next round.</p>` : '<p class="muted small" style="margin:0">None yet.</p>'}</div>`;
+}
+function tkParticipants() {
+  const an = A.an, pl = an.plang, byId = new Map(A.study.tasks.map(t => [t.id, t]));
+  if (!an.total) return noResponsesHTML();
+  const flagged = an.people.filter(p => p.flags.length && p.included).length;
+  return `<div class="stack">${participantsIntro(flagged)}<div class="tablewrap"><table class="t"><thead><tr><th></th><th>#</th><th>Date</th><th>Lang</th><th class="num">Time</th><th>Choices (most important first)</th><th>Flags</th><th></th></tr></thead><tbody>
+    ${an.people.map((p, i) => `<tr style="${p.included ? '' : 'opacity:.5'}${p.inSegment ? '' : ';display:none'}"><td><input type="checkbox" data-act="include" data-id="${esc(p.r.id)}" ${p.included ? 'checked' : ''} aria-label="Include response ${i + 1}"></td><td>${i + 1}</td>
+      <td class="small">${fmtDate(p.r.submitted)}</td><td>${esc((p.r.lang || '').toUpperCase())}</td><td class="num">${fmtDur(p.r.durationSec)}</td>
+      <td class="small">${p.picks.map((id, k) => `${p.ranked ? `<b>${k + 1}.</b> ` : '• '}${esc(L(byId.get(id).label, pl))}`).join('<br>')}</td>
+      <td>${p.flags.map(f => `<span class="flag">${esc(f)}</span>`).join('')}${p.other ? `<span class="flag" style="background:var(--accent-soft);color:var(--accent-2)" data-tip="${esc(p.other)}">missing task</span>` : ''}</td>
+      <td><button class="btn sm" data-act="viewresp" data-i="${i}">${icon('eye')} View</button></td></tr>`).join('')}</tbody></table></div>
+    <details><summary class="small" style="cursor:pointer">What the flags mean</summary><ul class="small muted"><li><b>Very fast</b>: under 25 seconds for a long list, too quick to have read it.</li><li><b>Chose nothing</b>: left without choosing, so not counted.</li></ul></details>${importRow()}</div>`;
+}
+function tkViewResponse(i) {
+  const an = A.an, p = an.people[i], r = p.r, pl = an.plang, byId = new Map(A.study.tasks.map(t => [t.id, t]));
+  modal({ title: `Response ${i + 1}`, wide: true, body: `<p class="small muted">${fmtDate(r.submitted)} · ${esc((r.lang || '').toUpperCase())} · ${fmtDur(r.durationSec)}</p>
+    ${p.flags.length ? `<p>${p.flags.map(f => `<span class="flag">${esc(f)}</span>`).join('')}</p>` : ''}${answersListHTML(r)}
+    <h3>Choices${p.ranked ? ', most important first' : ''}</h3><ol class="small">${p.picks.map(id => `<li>${esc(L(byId.get(id).label, pl))}</li>`).join('')}</ol>
+    ${p.other ? `<div class="notice" style="margin-top:1rem"><b>Missing task:</b> ${esc(p.other)}</div>` : ''}${r.comment ? `<div class="notice" style="margin-top:1rem"><b>Comment:</b> ${esc(r.comment)}</div>` : ''}`,
+    actions: responseActions(p) });
+}
+Object.assign(ATOOLS.toptasks, {
+  reset() { A.tkCmp = null; },
+  analyze: analyzeTopTasks,
+  tabs: s => [['overview', 'Overview', tkOverview], ['all', 'All tasks', tkAllTab]].concat(preQuestionSegments(s).length ? [['compare', 'Compare audiences', tkCompare]] : [])
+    .concat(s.settings && s.settings.askOther === false ? [] : [['others', 'Missing tasks', tkOthers]]).concat([['participants', 'Participants', tkParticipants], ['export', 'Export', tkExport]]),
+  segments: s => preQuestionSegments(s),
+  unitText: s => TOOL_INFO.toptasks.unit((s.tasks || []).length),
+  sampleNote: 'The very top settles quickly; the order of the middle needs a few hundred people.',
+  viewResponse: tkViewResponse,
+  exportCSV(what) {
+    const an = A.an, pl = an.plang, byId = new Map(A.study.tasks.map(t => [t.id, t]));
+    if (what === 'tk-tasks') return [['rank', 'task', 'group', 'share_of_vote', 'cumulative_share', 'votes', 'chosen_by_share', 'chosen_low_95', 'chosen_high_95', 'first_choice', 'top_task']]
+      .concat(an.rows.map(x => [x.rank, L(x.task.label, pl), x.task.group || '', x.share.toFixed(4), x.cum.toFixed(4), x.votes, x.reach.toFixed(3), x.ci[0].toFixed(3), x.ci[1].toFixed(3), x.firsts, x.top ? 'yes' : '']));
+    if (what === 'tk-raw') {
+      const qs = A.study.questions || [];
+      return [['response_id', 'submitted', 'language', 'included', 'duration_sec', 'ranked', ...Array.from({ length: an.max }, (_, k) => `choice_${k + 1}`), ...qs.map(q => L(q.label, pl)), 'missing_task', 'comment']]
+        .concat(an.people.filter(p => p.inSegment).map(p => [p.r.id, p.r.submitted, p.r.lang, p.included ? 'yes' : 'no', p.r.durationSec, p.ranked ? 'yes' : 'no', ...Array.from({ length: an.max }, (_, k) => p.picks[k] ? L(byId.get(p.picks[k]).label, pl) : ''),
+          ...qs.map(q => { const v = (p.r.answers || {})[q.id]; return v == null || v === '' ? '' : q.type === 'choice' ? L((q.options || [])[+v], pl) : v; }), p.other, p.r.comment || '']));
+    }
+  },
+  onClick(e, a, act) { return this.editorClick(e, a, act); },
+  onResultsChange(el, act) { if (act === 'tkcmp') { A.tkCmp = el.value; drawResults(); } }
+});
+function tkExport() {
+  return `<div class="grid2"><div class="panel"><h3>Spreadsheets (CSV)</h3><p class="small muted">Uses the current filter and exclusions.</p><div class="stack">
+    <button class="btn" data-act="exp" data-what="tk-tasks">${icon('dl')} Tasks ranked, with shares and ranges</button>
+    <button class="btn" data-act="exp" data-what="tk-raw">${icon('dl')} Raw data: one row per participant</button></div></div>${backupPanel()}</div>`;
+}
 
 /* =====================================================================
    SECURITY HARDENING
@@ -4475,7 +4791,7 @@ function nNum(v, lo = -1e9, hi = 1e9) {
 const nDate = v => typeof v === 'string' && v.length <= 40 && !isNaN(Date.parse(v)) ? v : '';
 const nInt = (v, lo, hi) => { const x = nNum(v, lo, hi); return x == null ? null : Math.round(x); };
 function idSet(list) { const s = new Set(); (Array.isArray(list) ? list : []).forEach(x => { if (x && x.id != null) s.add(String(x.id)); }); return s; }
-const idList = (v, allowed, max = 500) => (Array.isArray(v) ? v : []).slice(0, max).filter(x => typeof x === 'string' && allowed.has(x));
+const idList = (v, allowed, max = 500) => (Array.isArray(v) ? v : []).slice(0, 5000).filter(x => typeof x === 'string' && allowed.has(x)).slice(0, max);
 const isObj = v => v != null && typeof v === 'object' && !Array.isArray(v);
 
 function normalizeResults(study, list) {
@@ -4524,6 +4840,10 @@ function normalizeResult(study, r) {
     }).filter(Boolean);
   } else if (tool === 'fivesec') {
     o.__viewMs = nInt(a.__viewMs, 0, 1e9) || 0;
+  } else if (tool === 'toptasks') {
+    o.__tt = Array.from(new Set(idList(a.__tt, idSet(study.tasks), 10)));
+    if (a.__ttRanked === true) o.__ttRanked = true;
+    if (hasOwn(a, '__ttOther')) o.__ttOther = nStr(a.__ttOther, 2000);
   } else if (tool === 'usability') {
     out.mode = r.mode === 'mod' ? 'mod' : r.mode === 'q' ? 'q' : 'unmod';
     if (Array.isArray(a.__sus)) o.__sus = Array.from({ length: 10 }, (_, i) => nInt(a.__sus[i], 1, 5));
@@ -5118,6 +5438,51 @@ Object.assign(FR, {
   'Five moderated participants usually reveal most of the big problems. Success rates need more people to be precise, so read the ranges.': 'Cinq participants en séance animée révèlent habituellement la plupart des gros problèmes. Les taux de réussite exigent plus de personnes pour être précis : lisez les plages.',
   '1 new response': '1 nouvelle réponse', '{0} new responses': '{0} nouvelles réponses',
   'Success {0}, Succeeded with help {1}, Failed {2}': 'Réussite {0}, réussite avec aide {1}, échec {2}'
+});
+
+/* ----- top tasks ----- */
+Object.assign(FR, {
+  'Top tasks': 'Tâches principales', 'New top tasks': 'Nouvelle étude des tâches principales', 'Edit top tasks': 'Modifier l’étude des tâches principales',
+  'Find the few tasks that matter most: people pick their top {0} from a long list, and the votes show where to focus.': 'Trouvez les quelques tâches qui comptent le plus : les gens choisissent leurs {0} principales dans une longue liste, et les votes montrent où concentrer vos efforts.',
+  'List what people come to do, in their words: short, specific, all about the same length, and with no jargon or brand names. Aim for {0} to {1}. Participants see them in a different random order each time. Groups are optional and only appear in your analysis.': 'Énumérez ce que les gens viennent faire, dans leurs mots : des tâches courtes, précises, de longueur semblable, sans jargon ni noms de marque. Visez de {0} à {1}. Les participants les voient chaque fois dans un ordre aléatoire différent. Les groupes sont facultatifs et n’apparaissent que dans votre analyse.',
+  'Group': 'Groupe', 'Task {0} (English)': 'Tâche {0} (anglais)', 'Task {0} (Français)': 'Tâche {0} (français)', 'Task {0} group': 'Groupe de la tâche {0}',
+  'Paste one task per line, as': 'Collez une tâche par ligne, sous la forme', 'Paste one task per line': 'Collez une tâche par ligne', '. Add a group at the end with': '. Ajoutez un groupe à la fin avec', ', for example': ', par exemple',
+  'How many tasks can each person choose?': 'Combien de tâches chaque personne peut-elle choisir?', 'Five is the standard. Fewer forces harder choices; more blurs them.': 'Cinq est la norme. Moins force des choix plus difficiles; plus les brouille.',
+  'Then ask people to put their choices in order': 'Demander ensuite de placer les choix en ordre', '(the most important counts most: {0} points down to {1})': '(la plus importante compte le plus : de {0} points jusqu’à {1})',
+  'Ask if an important task is missing': 'Demander s’il manque une tâche importante', '(an optional text box)': '(une boîte de texte facultative)',
+  'Fixing typos is safe. Removing a task removes its votes from the analysis.': 'Corriger des coquilles est sans risque. Retirer une tâche retire ses votes de l’analyse.',
+  'Add at least {0} tasks. Top tasks needs a long list, usually {1} to {2}.': 'Ajoutez au moins {0} tâches. La méthode des tâches principales exige une longue liste, habituellement de {1} à {2}.',
+  '{0} tasks is short for top tasks. With {1} to {2} the pattern is much clearer.': '{0} tâches, c’est peu pour cette méthode. Avec {1} à {2}, la tendance est beaucoup plus claire.',
+  '{0} tasks is a lot. Above {1}, people start skimming. Merge near-duplicates.': '{0} tâches, c’est beaucoup. Au-delà de {1}, les gens survolent. Fusionnez les quasi-doublons.',
+  '{0} tasks are missing {s} text.': 'Il manque le texte ({s}) de {0} tâches.', '{0} task is missing {s} text.': 'Il manque le texte ({s}) de {0} tâche.',
+  'Tasks {0} and {1} look the same.': 'Les tâches {0} et {1} semblent identiques.', 'People can’t choose more tasks than the list has.': 'Les gens ne peuvent pas choisir plus de tâches que la liste n’en contient.',
+  'participants': 'participants', 'top task: a quarter of the vote': 'tâche principale : le quart du vote', 'top tasks: a quarter of the vote': 'tâches principales : le quart du vote',
+  'tasks take half the vote': 'tâches obtiennent la moitié du vote', 'of the vote goes to the bottom half of the {0} tasks': 'du vote va à la moitié inférieure des {0} tâches',
+  'The long neck': 'Le long cou', 'share of the vote for each task, from most to least': 'part du vote de chaque tâche, de la plus à la moins votée',
+  'A steep neck means people agree on what matters. The handful of tasks on the left are the ones your site must make easy: measure and test them first. The long tail still matters, but much less.': 'Un cou abrupt signifie que les gens s’entendent sur ce qui compte. Les quelques tâches à gauche sont celles que votre site doit rendre faciles : mesurez-les et testez-les d’abord. La longue traîne compte encore, mais beaucoup moins.',
+  'Most voted': 'Plus votées', 'Least voted': 'Moins votées', '← top tasks: {0}% of the vote': '← tâches principales : {0} % du vote',
+  'Share of the vote for each task, from most to least voted. The first {0} tasks take a quarter of the vote.': 'Part du vote de chaque tâche, de la plus à la moins votée. Les {0} premières tâches obtiennent le quart du vote.',
+  '{0}% of the vote · chosen by {1}%': '{0} % du vote · choisie par {1} %',
+  'With {0} participants, the very top is reliable but the order of the middle can still change. Top tasks studies usually gather several hundred votes.': 'Avec {0} participants, le tout premier rang est fiable, mais l’ordre du milieu peut encore changer. Ces études recueillent habituellement plusieurs centaines de votes.',
+  'highlighted, then the next ones for context': 'en surbrillance, suivies des suivantes pour le contexte',
+  'Rank': 'Rang', 'Share of vote': 'Part du vote', 'Weighted: {0}st choice counts most': 'Pondérée : le {0}er choix compte le plus', 'Cumulative': 'Cumul', 'Chosen by': 'Choisie par',
+  'As {0}st choice': 'En {0}er choix', 'Likely share of all participants who would choose it: {0}% to {1}%': 'Part probable de tous les participants qui la choisiraient : de {0} % à {1} %',
+  'weighs each person’s first choice most ({0} points, down to {1} for the last).': 'accorde le plus de poids au premier choix de chaque personne ({0} points, jusqu’à {1} pour le dernier).',
+  ': the share of participants who picked it at all, with its likely range. Ranges that overlap mean the order between those tasks isn’t settled yet.': ' : la part des participants qui l’ont choisie, avec sa plage probable. Des plages qui se chevauchent signifient que l’ordre entre ces tâches n’est pas encore établi.',
+  'By group': 'Par groupe', 'share of the vote, all tasks in the group together': 'part du vote de toutes les tâches du groupe réunies',
+  'All tasks': 'Toutes les tâches', '{0} · highlighted: top tasks': '{0} · en surbrillance : tâches principales',
+  'Compare audiences': 'Comparer les publics', 'Compare by': 'Comparer selon', '{0} people': '{0} personnes', 'Few people: treat as a hint.': 'Peu de personnes : à prendre comme un indice.',
+  '{0}% · #{1} overall': '{0} % · no {1} au global',
+  'Top {0} tasks for each group. “#n overall” flags a task that ranks much lower for everyone combined: a need specific to that group.': 'Les {0} principales tâches de chaque groupe. « no n au global » signale une tâche beaucoup moins bien classée pour l’ensemble : un besoin propre à ce groupe.',
+  'Add a multiple-choice question (for example “Who are you?”) to compare what different audiences need.': 'Ajoutez une question à choix multiple (par exemple « Qui êtes-vous? ») pour comparer les besoins de différents publics.',
+  'Missing tasks': 'Tâches manquantes', 'Missing tasks suggested': 'Tâches manquantes suggérées', 'If the same need comes up several times, add it to the list for your next round.': 'Si le même besoin revient plusieurs fois, ajoutez-le à la liste pour votre prochaine ronde.',
+  'None yet.': 'Aucune pour l’instant.', 'missing task': 'tâche manquante', 'Missing task:': 'Tâche manquante :',
+  'Choices (most important first)': 'Choix (le plus important en premier)', 'Choices, most important first': 'Choix, le plus important en premier', 'Choices': 'Choix',
+  'Chose nothing': 'Aucun choix', ': under {0} seconds for a long list, too quick to have read it.': ' : moins de {0} secondes pour une longue liste, trop vite pour l’avoir lue.',
+  ': left without choosing, so not counted.': ' : est parti sans choisir, donc non compté.',
+  'Tasks ranked, with shares and ranges': 'Tâches classées, avec parts et plages', 'Raw data: one row per participant': 'Données brutes : une ligne par participant',
+  'The very top settles quickly; the order of the middle needs a few hundred people.': 'Le haut du classement se stabilise vite; l’ordre du milieu exige quelques centaines de personnes.',
+  'Usability tests and top tasks need the new': 'Les tests d’utilisabilité et les tâches principales exigent le nouveau'
 });
 
 /* =====================================================================

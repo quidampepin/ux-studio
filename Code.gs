@@ -32,7 +32,7 @@
  *   - Submissions are rate-limited per study so a script can't flood the sheet.
  */
 
-var VERSION = '2.4.0';
+var VERSION = '2.5.0';
 var SHEET_STUDIES = 'Studies';
 var SHEET_RESULTS = 'Results';
 var CHUNK = 45000;            // characters per JSON cell
@@ -160,7 +160,7 @@ function getPublicStudy_(p) {
   var pub = JSON.parse(JSON.stringify(study));
   delete pub.analysis;               // admin-only notes never go to participants
   if (!admin) {                      // nor do the answers participants are being tested on
-    (pub.tasks || []).forEach(function (t) { if (t) { delete t.correct; delete t.areas; delete t.accept; delete t.notes; } });
+    (pub.tasks || []).forEach(function (t) { if (t) { delete t.correct; delete t.areas; delete t.accept; delete t.notes; delete t.group; } });
     delete pub.tags;
   }
   return { ok: true, study: pub };
@@ -172,7 +172,7 @@ function listStudies_() {
   var studies = readAll_(SHEET_STUDIES, true).map(function (r) {
     var s = r.data;
     var tool = s.tool || 'cardsort';
-    var items = tool === 'treetest' || tool === 'firstclick' || tool === 'usability' ? (s.tasks || []).length
+    var items = tool === 'treetest' || tool === 'firstclick' || tool === 'usability' || tool === 'toptasks' ? (s.tasks || []).length
       : tool === 'survey' || tool === 'fivesec' ? (s.items || []).filter(function (i) { return i.type !== 'pagebreak' && i.type !== 'info'; }).length
       : tool === 'preference' ? (s.options || []).length
       : (s.cards || []).length;
@@ -344,10 +344,10 @@ function isObj_(v) { return v != null && typeof v === 'object' && !Array.isArray
 function has_(o, k) { return isObj_(o) && Object.prototype.hasOwnProperty.call(o, k); }
 function idList_(v, allowed, max) {
   var seen = Object.create(null);
-  return (Array.isArray(v) ? v : []).slice(0, max).filter(function (x) {
+  return (Array.isArray(v) ? v : []).slice(0, 5000).filter(function (x) {   // keep known ids first, then cap
     if (typeof x !== 'string' || !allowed[x] || seen[x]) return false;
     seen[x] = true; return true;
-  });
+  }).slice(0, max);
 }
 
 function cleanResult_(study, r, admin) {
@@ -410,6 +410,11 @@ function cleanAnswers_(study, a) {
     }).filter(function (c) { return c.skip || (c.x != null && c.y != null); });
   }
   if (tool === 'fivesec') o.__viewMs = int_(a.__viewMs, 0, 1e9) || 0;
+  if (tool === 'toptasks') {
+    o.__tt = idList_(a.__tt, ids_(study.tasks), Math.min(10, Math.max(1, +(study.settings || {}).maxPicks || 5)));
+    if (a.__ttRanked === true) o.__ttRanked = true;
+    if (has_(a, '__ttOther')) o.__ttOther = str_(a.__ttOther, 2000);
+  }
   if (tool === 'usability' && Array.isArray(a.__sus)) { var su = []; for (var j = 0; j < 10; j++) su.push(int_(a.__sus[j], 1, 5)); o.__sus = su; }
   if (tool === 'preference') {
     var opt = ids_(study.options);

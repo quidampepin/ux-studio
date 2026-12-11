@@ -1,6 +1,6 @@
 # UX Studio
 
-A self-hosted suite of UX research tools: **card sorting**, **tree testing**, **usability testing** (moderated or on their own), **first-click**, **five-second** and **preference tests**, and **surveys**. Create a study, send a link to participants, and get the full analysis in your browser.
+A self-hosted suite of UX research tools: **top tasks**, **card sorting**, **tree testing**, **usability testing** (moderated or on their own), **first-click**, **five-second** and **preference tests**, and **surveys**. Create a study, send a link to participants, and get the full analysis in your browser.
 
 It's one HTML page plus a small Google Apps Script that stores everything in a Google Sheet you own. No server to run, no build step, no dependencies, no subscription. Hosting is free on GitHub Pages, and the data lives in your own Google Drive.
 
@@ -10,6 +10,7 @@ It's one HTML page plus a small Google Apps Script that stores everything in a G
 
 | | What it answers | Highlights |
 |---|---|---|
+| **Top tasks** | Which few tasks matter most to your audience? | Gerry McGovern's method: people choose their top 5 from a long, shuffled list and rank them. Long-neck chart, top tasks (the first 25% of the vote), comparison between audiences, missing tasks suggested. |
 | **Card sort** | How do people group and name your content? | Open, closed and hybrid sorts. Similarity matrix, dendrogram, placement matrix, category merging, representative sorts. |
 | **Tree test** | Can people find things in your menu structure, before any visual design? | Success and directness per task with confidence ranges, first clicks, wrong destinations, paths through the tree. |
 | **Usability test** | Can people complete real tasks on your site or prototype? | Moderated sessions with a note-taking screen (outcomes, timings, timestamped notes), or unmoderated tasks with a check question. Success with ranges, ease ratings, SUS, and a findings board. |
@@ -18,7 +19,7 @@ It's one HTML page plus a small Google Apps Script that stores everything in a G
 | **Preference test** | Which of two to four designs do people prefer, and why? | Shuffled order, share for each design with likely ranges, a position-bias check, reasons tagged by theme. |
 | **Survey** | What do people think, and how many think it? | 10 question types including rating scales, matrices, SUS and NPS. Page breaks, display logic, cross-tabs, coding of open answers. |
 
-They fit together as a research cycle: a **card sort** to discover how people think about your content, a **tree test** to check the structure you built from it, a **first-click test** once there's a design, a **usability test** once people can click through it, **five-second** and **preference tests** for first impressions and design choices, and a **survey** whenever you need numbers or opinions.
+They fit together as a research cycle: **top tasks** to learn what matters most, a **card sort** to discover how people think about your content, a **tree test** to check the structure you built from it, a **first-click test** once there's a design, a **usability test** once people can click through it, **five-second** and **preference tests** for first impressions and design choices, and a **survey** whenever you need numbers or opinions.
 
 ## Shared by all tools
 
@@ -89,6 +90,20 @@ Images are files you put in the **same repository as your published `index.html`
 ![Preference results](screenshots/preference-results.png)
 
 > **Accessibility:** image tests are inherently visual, so screen reader users can't take them. Use them alongside, not instead of, tree tests and surveys, which work fully with keyboards and screen readers.
+
+## Top tasks
+
+Gerry McGovern's top tasks method, as used for Canada.ca. You list what people come to your site to do, usually 50 to 100 tasks, in their words. Each participant sees the list in a fresh random order, chooses up to five (the number is adjustable), then puts them in order of importance. They can also suggest a task that's missing.
+
+The result is the **long neck**: a handful of tasks get a large share of the vote, and a long tail gets very little. The **top tasks** are those that together take the first quarter of the vote. They're what the site must make easy, and the ones to measure and test first. They're also good scenarios for tree tests and usability tests.
+
+- **Weighting**: when people rank their choices, the first counts 5 points, down to 1 for the fifth (with five choices).
+- **Audiences**: add a multiple-choice question such as “Who are you?” to compare each group's top 10, or to filter the whole analysis. Tasks that matter to one group but rank low overall are flagged.
+- **Groups**: you can tag tasks with a group, for example Complaints or Mortgages, to see the vote by theme. Groups never show to participants.
+- **Exports**: tasks ranked with shares and ranges, and one row per participant.
+
+![Choosing top tasks on a phone](screenshots/top-tasks-vote.png)
+![The long neck](screenshots/top-tasks-results.png)
 
 ## Usability test
 
@@ -200,6 +215,14 @@ UX Studio assumes every participant could be hostile, and was tested that way: s
 | First click right | The first item clicked is a correct answer or leads to one |
 | Outcomes | Direct/indirect success, direct/indirect failure, skipped |
 
+**Top tasks**
+
+| Measure | How it's calculated |
+|---|---|
+| Share of vote | The task's points ÷ all points. Ranked choices score from *n* points (first) down to 1, where *n* is the number of choices allowed. Unranked choices each score the average, (*n* + 1) ÷ 2. |
+| Top tasks | Starting from the most voted, the tasks that together reach 25% of the vote |
+| Chosen by | Participants who chose the task at all ÷ participants; 95% range by adjusted Wald |
+
 **Usability test**
 
 | Measure | How it's calculated |
@@ -231,9 +254,11 @@ UX Studio assumes every participant could be hostile, and was tested that way: s
 - **Card sort**: very fast, one big group, mostly single cards, low agreement, many "not sure"
 - **Tree test**: very fast, skipped most tasks
 - **Survey**: very fast, the same answer to all 10 SUS statements or across a matrix of 6+ rows
+- **Top tasks**: very fast (under 25 seconds for a long list), chose nothing
 - **Usability test** (on their own): very fast, gave up on most tasks, the same answer to all 10 SUS statements
 
 **How many participants?**
+- **Top tasks**: the top settles with about 100 people; for a stable middle, several hundred (big public sites usually gather 400 or more)
 - **Card sort**: around 15 for open sorts, 10 or more for closed sorts
 - **Tree test**: 30 to 50 for dependable success rates; read the ranges, not just the percentages
 - **Usability test**: about 5 moderated participants per round to find most big problems, then fix and test again; 20 or more for dependable success rates and SUS
